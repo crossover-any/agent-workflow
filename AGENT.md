@@ -15,6 +15,8 @@
 > **本仓库说明**：本仓库包含 `AGENT.md` 与 `rules/`；原始专栏资料 `docs/` 未随本仓库分发，文中指向 `docs/` 的链接请到“Java开发规范”仓库查看。
 >
 > **多 Agent 工作流**：产品整理 → 测试设计 → 开发的角色分工见 [`workflow/README.md`](workflow/README.md)，角色提示词在 [`workflow/roles/`](workflow/roles/)，需求与规格的事实源在 [`openspec/`](openspec/)。
+>
+> **默认自动模式**：顶层会话收到新的功能/缺陷需求后，加载并执行 [`agent-workflow` 技能](skills/agent-workflow/SKILL.md)；它自动完成产品 → 测试 → 开发 → 验收 → 归档，不请求中间确认。前置：工作区干净、存在可解析的测试命令。如果你是被指派的产品/测试/开发/验收子角色，不要运行总指挥技能，只执行角色任务。
 
 ---
 

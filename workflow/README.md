@@ -1,16 +1,19 @@
 # 个人开发工作流：grill-me + OpenSpec
 
-当前阶段只引入两层：**需求拷问（grill-me / grilling）** 和 **规格与变更（OpenSpec）**。Trellis、控制器脚本、可视化看板暂时不引入，先靠人工门禁把流程跑顺。
+当前支持两种模式：**全自动模式（默认，由 `agent-workflow` 技能驱动）** 和 **手动模式（逐阶段确认，用于调试工作流）**。需求拷问使用 grill-me / grilling，规格与变更使用 OpenSpec。Trellis 与可视化看板暂不引入。
 
 ## 本仓库包含
 
 | 路径 | 内容 |
 |---|---|
-| `skills/` | 工作流自有技能的唯一源：`grill-me`、`grilling` |
-| `scripts/` | `sync-skills.ps1`（同步/检查）与 `skill-targets.json`（目标目录表） |
+| `skills/` | 工作流自有技能的唯一源：`grill-me`、`grilling`、`agent-workflow` |
+| `scripts/` | `sync-skills.ps1`（同步/检查）、`skill-targets.json`（目标目录表）、`auto-gate.ps1`（自动门禁） |
 | `openspec/` | `config.yaml`、`specs/`（基线）、`changes/`（进行中的变更与归档） |
 | `.agents/skills/`、`.claude/skills/`、`.zcode/skills/` | OpenSpec CLI 管理的 `openspec-*` 技能；`skills/` 的同步副本不入 Git |
-| `workflow/roles/` | `product.md`、`test.md`、`dev.md` 三个角色提示词 |
+| `workflow/auto/` | 自动模式的角色提示词：`product.md`、`test.md`、`dev.md`、`verify.md` |
+| `workflow/auto.config.json` | 自动模式的 `testCommand` 与 `maxFixRounds` |
+| `workflow/runs/` | 自动运行的需求原文、测试日志和报告 |
+| `workflow/roles/` | 手动模式的 `product.md`、`test.md`、`dev.md` 角色提示词 |
 | `workflow/templates/` | `tests.md`、`dev-notes.md` 模板 |
 | `AGENT.md`、`rules/` | 开发角色的 Java 规范层（本仓库包含；原文 `docs/` 不在本仓库） |
 
@@ -38,7 +41,7 @@ npm install -g @fission-ai/openspec@latest
 
 ## 技能：一个源目录，按目标同步
 
-工作流自有技能只放在 `skills/`：目前是 `grill-me`（触发入口）和 `grilling`（实际拷问指令）。OpenSpec 自带的 `openspec-*` 技能仍由 OpenSpec CLI 安装和更新，不要放进 `skills/`，也不要手动修改工具目录里的这些文件。
+工作流自有技能只放在 `skills/`：目前是 `grill-me`（触发入口）、`grilling`（实际拷问指令）和 `agent-workflow`（全自动交付的总指挥）。OpenSpec 自带的 `openspec-*` 技能仍由 OpenSpec CLI 安装和更新，不要放进 `skills/`，也不要手动修改工具目录里的这些文件。
 
 `scripts/skill-targets.json` 是目标目录表，当前内置：
 
@@ -92,7 +95,46 @@ pwsh scripts/sync-skills.ps1 -Prune
 3. 不要自行选择用户级目录，不要覆盖冲突项或非本脚本管理的技能。
 ```
 
+## 全自动模式（默认）
+
+把需求交给 Agent，它会加载 `agent-workflow` 技能并自动完成：产品整理（自行做保守假设，不向用户提问）→ 测试设计 → 开发 → 独立验收 → 归档。**不需要逐阶段确认或人工验收**；结束后只汇报结果。只有在用户消息里完全没有需求内容时才会追问。
+
+前置条件：
+
+- `openspec` CLI 可用；`skills/`（包括 `agent-workflow`）已同步到当前工具；
+- Git 工作区干净，当前在具名分支；
+- 总指挥会话能启动独立子代理（顶层会话）；已经是子代理且不能再委派的会话不能运行全自动模式；
+- 测试命令可解析：
+
+  ```powershell
+  pwsh scripts/auto-gate.ps1 -Mode test-command
+  ```
+
+  返回非 0 时在 `workflow/auto.config.json` 设置 `testCommand`，或让项目存在 Maven / Gradle / npm 测试入口。
+
+自动角色提示词在 `workflow/auto/`：`product.md`（产品整理）、`test.md`（测试设计）、`dev.md`（开发）、`verify.md`（独立验收，只读）。
+
+`scripts/auto-gate.ps1` 提供确定性门禁：
+
+```powershell
+pwsh scripts/auto-gate.ps1 -Mode product   -Change <id>
+pwsh scripts/auto-gate.ps1 -Mode tests     -Change <id>
+pwsh scripts/auto-gate.ps1 -Mode ownership -Change <id> -SpecCommit <sha> -TestCommit <sha>
+pwsh scripts/auto-gate.ps1 -Mode run-tests -Change <id>
+pwsh scripts/auto-gate.ps1 -Mode archive   -Change <id>
+```
+
+Git 与结果：
+
+- 总指挥创建 `auto/<change-id>` 分支并在其中逐阶段提交；验收通过后自动 fast-forward 合并回原分支，不 push。
+- 失败会保留在 `auto/<change-id>` 分支并切回原分支；`report.md` 在自动分支上的 `workflow/runs/<id>/`。
+- 成功运行的需求原文与报告在 `workflow/runs/<id>/`；`tests.md` 与 `impl-notes.md` 随归档的 change 保留。
+
+限制：自动验收依赖可运行的测试命令；角色隔离和无人值守行为依靠提示词与门禁，不是权限沙箱；开发最多 `maxFixRounds` 轮；验收时如果测试或规格需要修改，本轮以失败报告结束，不污染已提交基线。
+
 ## 角色分工
+
+自动模式在 `workflow/auto/` 提供了对应的无人值守角色提示词（产品、测试、开发、验收），分工相同，但不向用户提问，并由总指挥自动处理失败路由。手动模式的角色如下：
 
 | 角色 | 职责 | 主要产物 | 禁止 |
 |---|---|---|---|
@@ -102,7 +144,9 @@ pwsh scripts/sync-skills.ps1 -Prune
 
 角色提示词分别在 `workflow/roles/product.md`、`test.md`、`dev.md`。**每个角色开一个新会话**，只带角色提示词、change-id 和必要的制品路径；不要把上一个角色的完整聊天记录带过去，需要背景就重读 change 目录。
 
-## 主流程
+## 手动模式（调试工作流用）
+
+默认请用上面的全自动模式；下面的流程需要你在每个门禁点人工确认，适合调试工作流或高风险变更。
 
 ```text
 原始产品资料
@@ -129,7 +173,7 @@ pwsh scripts/sync-skills.ps1 -Prune
 
 `tests.md` 和 `impl-notes.md` 是附加在 change 目录里的工作制品，不是 OpenSpec 内置产物；归档时随 change 一起保留。不要在 change 外另建 `prd.md`，避免双事实源。
 
-## 启动提示词（直接复制）
+## 手动模式启动提示词（直接复制）
 
 产品整理（新会话）：
 
@@ -161,22 +205,23 @@ change：<change-id>
 
 ## 技能怎么触发
 
+- 自动模式：直接描述需求，Agent 应自动选择 `agent-workflow` 技能；如果没自动选中，明确说“用 agent-workflow 自动处理：<需求>”。
 - Claude Code、ZCode 通常用 `/openspec-propose`、`/openspec-explore`、`/openspec-apply-change`、`/openspec-archive-change` 这类名称。
 - DSH 里直接说“使用 openspec-propose 技能”或让 Agent 自动选择；具体是否暴露为斜杠命令取决于工具。
 - `grill-me` 是用户显式调用的薄封装，实际内容是 `grilling` 技能。若当前工具只显示 `grilling`（例如本仓库的 DSH 会话），直接说“用 grilling 拷问我”即可。
 - 技能没出现时：先确认 OpenSpec 技能已由 `openspec init` / `openspec update` 安装、自有技能已运行 `pwsh scripts/sync-skills.ps1`（可用 `-Check` 检查）；然后重启工具/新开会话。DSH 取最近的 `.git` 祖先，非 Git 目录取当前目录。
 
-## 第一轮试点
+## 试跑建议
 
-选 1～2 天工作量的真实小需求，完整走一遍三角色，记录：
+先用全自动模式跑 1～2 天工作量的真实小需求（需要调试工作流时再切到手动模式）。记录：
 
-- 产品 Agent 提出的问题里，有多少是真正未决的决策；
+- 产品阶段记录了多少关键假设，其中多少与实际期望不符；
 - Scenario → TC 的覆盖率、不可测项数量；
-- 开发返工轮次；
-- 有没有出现“改测试/改规格来通过”的冲动；
-- 合并后发现的遗漏（逃逸缺陷）。
+- 开发、测试修复、规格修复各触发多少轮；
+- 有没有出现“改测试/改规格来通过”的倾向；
+- 验收通过后仍发现的遗漏（逃逸缺陷）。
 
-连续跑 3 个需求再决定是否引入 Trellis、控制器或自动化门禁。小改动（一行修复、文案调整）仍可走单 Agent 快速通道，不必强制走全套。
+连续跑 3 个需求后再决定是否引入 Trellis 或可视化看板；自动门禁已经内置，结果不满意时优先调整 `workflow/auto/` 提示词和 `scripts/auto-gate.ps1` 的检查项。小改动（一行修复、文案调整）仍可走单 Agent 快速通道。
 
 ## 用到真实 Java 项目
 
@@ -186,12 +231,15 @@ change：<change-id>
 2. 把本仓库的 `workflow/`、`skills/`、`scripts/`、`AGENT.md`、`rules/` 复制过去；把本仓库 `openspec/config.yaml` 的 context 与 rules 合并进项目的 OpenSpec 配置（已有 `openspec/` 时不要覆盖现有的 specs 与 changes）。
 3. 把本仓库 `.gitignore` 中关于 `.agents/skills/`、`.claude/skills/`、`.zcode/skills/` 的规则合并进项目，避免把同步副本提交入库。
 4. 运行 `pwsh scripts/sync-skills.ps1 -DryRun` 查看计划，确认后运行 `pwsh scripts/sync-skills.ps1`；用户级目录按需用 `-Scope user`。
-5. 从产品整理角色开始走主流程。
+5. 配置自动验收测试命令：`pwsh scripts/auto-gate.ps1 -Mode test-command` 应返回 0；否则在 `workflow/auto.config.json` 设置 `testCommand`。
+6. 使用自动模式时，直接给 Agent 提出需求（应加载 `agent-workflow` 技能）；使用手动模式时从产品整理角色开始。
 
 ## 当前限制（有意保留）
 
-- 角色隔离目前只靠角色提示词与人工门禁，没有工具权限或目录的强制隔离；“测试不看实现”“开发不改测试”需要你在评审时核对。
-- 没有状态机、控制器脚本和自动审批；所有门禁由人工执行。`openspec validate` 只检查结构，不检查内容质量。
+- 角色隔离依靠角色提示词与门禁，不是权限沙箱；自动模式用 `auto-gate.ps1 -Mode ownership` 检查开发是否改动规格/测试，但“测试不看实现”仍主要靠提示词约束。
+- 自动模式没有独立状态机，由 `agent-workflow` 技能驱动并调用 `auto-gate.ps1`；`openspec validate` 只检查结构，不检查语义质量。
+- 自动验收依赖项目里可运行的测试命令；找不到测试命令时会在开发前停止，不要把它当成测试通过。
+- 自动流程在开发阶段只修复代码；如果验收发现规格或验收测试本身需要修改，会以失败报告结束（避免污染已提交基线），由你决定是否调整工作流后重跑。
 - OpenSpec 的 propose 会一并生成 design/tasks；在产品阶段它们只是草案，应由开发/用户确认后再 apply。
 - OpenSpec 的规格与变更历史依赖 Git，建议按阶段提交。
 - 技能同步目前只做复制；没有文件监视或自动同步，修改 `skills/` 后需要重新运行脚本。
