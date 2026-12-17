@@ -6,14 +6,15 @@
 
 | 路径 | 内容 |
 |---|---|
+| `skills/` | 工作流自有技能的唯一源：`grill-me`、`grilling` |
+| `scripts/` | `sync-skills.ps1`（同步/检查）与 `skill-targets.json`（目标目录表） |
 | `openspec/` | `config.yaml`、`specs/`（基线）、`changes/`（进行中的变更与归档） |
-| `.agents/skills/` | OpenSpec 7 个技能 + `grill-me`、`grilling`；DSH 与 ZCode 读取 |
-| `.claude/skills/`、`.zcode/skills/` | 同上（Windows 下为副本） |
+| `.agents/skills/`、`.claude/skills/`、`.zcode/skills/` | OpenSpec CLI 管理的 `openspec-*` 技能；`skills/` 的同步副本不入 Git |
 | `workflow/roles/` | `product.md`、`test.md`、`dev.md` 三个角色提示词 |
 | `workflow/templates/` | `tests.md`、`dev-notes.md` 模板 |
 | `AGENT.md`、`rules/` | 开发角色的 Java 规范层（本仓库包含；原文 `docs/` 不在本仓库） |
 
-OpenSpec 技能：`openspec`（路由）、`openspec-explore`、`openspec-propose`、`openspec-apply-change`、`openspec-update-change`、`openspec-sync-specs`、`openspec-archive-change`。版本：OpenSpec 2.4.1。
+OpenSpec 技能：`openspec`（路由）、`openspec-explore`、`openspec-propose`、`openspec-apply-change`、`openspec-update-change`、`openspec-sync-specs`、`openspec-archive-change`。版本：OpenSpec 2.4.1。它们由 OpenSpec CLI 管理，不放进 `skills/`。`skills/` 只放工作流自有技能。
 
 ## 前置：CLI
 
@@ -33,7 +34,63 @@ irm https://openspec.dev/cli/install.ps1 | iex
 npm install -g @fission-ai/openspec@latest
 ```
 
-升级 CLI 后用 `openspec update` 刷新技能。
+升级 CLI 后用 `openspec update` 刷新 OpenSpec 自带技能；`skills/` 里的自有技能由下面的同步脚本管理。
+
+## 技能：一个源目录，按目标同步
+
+工作流自有技能只放在 `skills/`：目前是 `grill-me`（触发入口）和 `grilling`（实际拷问指令）。OpenSpec 自带的 `openspec-*` 技能仍由 OpenSpec CLI 安装和更新，不要放进 `skills/`，也不要手动修改工具目录里的这些文件。
+
+`scripts/skill-targets.json` 是目标目录表，当前内置：
+
+| id | 范围 | 路径 |
+|---|---|---|
+| `agents-project` | 项目 | `.agents/skills`（DSH、Codex、Cursor、Gemini CLI 等通用目录） |
+| `claude-project` | 项目 | `.claude/skills` |
+| `zcode-project` | 项目 | `.zcode/skills` |
+| `agents-user` | 用户 | `~/.agents/skills` |
+| `claude-user` | 用户 | `~/.claude/skills` |
+| `zcode-user` | 用户 | `~/.zcode/skills` |
+
+常用命令（需要 PowerShell 7，即 `pwsh`）：
+
+```powershell
+# 先看计划，不写任何文件
+pwsh scripts/sync-skills.ps1 -DryRun
+
+# 同步项目级目标（默认三个；交互确认后写入）
+pwsh scripts/sync-skills.ps1
+
+# 只同步指定目标
+pwsh scripts/sync-skills.ps1 -Targets claude-project,zcode-project
+
+# 用户级目录必须显式选择，会影响这台机器上的所有项目
+pwsh scripts/sync-skills.ps1 -Scope user
+
+# 检查副本是否与 skills/ 一致；不一致时退出码为 1
+pwsh scripts/sync-skills.ps1 -Check -Scope project
+
+# 清理已从 skills/ 删除的受管技能
+pwsh scripts/sync-skills.ps1 -Prune
+```
+
+行为约定：
+
+- 默认只处理项目级目标；用户级目标必须通过 `-Scope user`、`-Scope all` 或 `-Targets` 显式选择。
+- 交互执行时会先打印目标与动作，再询问 `[y/N]`；`-Yes` 用于自动化，建议先看 `-DryRun`。
+- 每个目标目录里的 `.agent-workflow-managed.json` 记录本脚本管理的技能。目标目录里已有的同名但未受管技能不会被覆盖；内容相同则只接管清单，不同则报告冲突（可用 `-Force` 覆盖）。
+- `-Prune` 只删除清单中记录、且已从 `skills/` 删除的技能；不碰其他技能。
+- 当前只做复制，不做符号链接/软连接；改动 `skills/` 后重新运行同步即可，`-Check` 可发现副本漂移。
+- `skills/` 是唯一需要修改的地方；工具目录里的同步副本不入 Git。`.gitignore` 只让 OpenSpec CLI 管理的 `openspec-*` 技能保持跟踪。
+- 新增自有技能：放到 `skills/<name>/SKILL.md` 后运行同步脚本即可；要支持新的工具目录，只需在 `skill-targets.json` 增加一行。
+
+项目初始化时可以让 AI 助手先展示计划、确认后再写入：
+
+```text
+按 workflow/README.md 初始化本项目的技能：
+1. 运行 pwsh scripts/sync-skills.ps1 -DryRun，展示目标目录和将写入的技能；
+2. 等我确认后，再运行 pwsh scripts/sync-skills.ps1 -Yes（默认只同步项目级；-Yes 表示已获得我的确认）；
+3. 不要自行选择用户级目录，不要覆盖冲突项或非本脚本管理的技能。
+```
 
 ## 角色分工
 
@@ -107,7 +164,7 @@ change：<change-id>
 - Claude Code、ZCode 通常用 `/openspec-propose`、`/openspec-explore`、`/openspec-apply-change`、`/openspec-archive-change` 这类名称。
 - DSH 里直接说“使用 openspec-propose 技能”或让 Agent 自动选择；具体是否暴露为斜杠命令取决于工具。
 - `grill-me` 是用户显式调用的薄封装，实际内容是 `grilling` 技能。若当前工具只显示 `grilling`（例如本仓库的 DSH 会话），直接说“用 grilling 拷问我”即可。
-- 技能没出现时：重启工具/新开会话；仍不行则检查 `.agents/skills/` 是否在当前项目根目录（DSH 取最近的 `.git` 祖先，非 Git 目录取当前目录）。
+- 技能没出现时：先确认 OpenSpec 技能已由 `openspec init` / `openspec update` 安装、自有技能已运行 `pwsh scripts/sync-skills.ps1`（可用 `-Check` 检查）；然后重启工具/新开会话。DSH 取最近的 `.git` 祖先，非 Git 目录取当前目录。
 
 ## 第一轮试点
 
@@ -125,10 +182,11 @@ change：<change-id>
 
 在 Java 业务项目中：
 
-1. 在项目根目录运行 `openspec init --tools dsh,claude,zcode --language Chinese --scope project`（技能随仓库提交）或省略 `--scope project` 使用全局技能；
-2. 把本仓库的 `workflow/`、`.agents/skills/grill-me`、`.agents/skills/grilling` 复制过去（Claude Code / ZCode 还需复制到各自 skills 目录）；也可以直接采用本仓库的 `openspec/config.yaml` 规则；
-3. 把本仓库的 `AGENT.md` 与 `rules/` 放进项目（或确保 Agent 能读到）；
-4. 从产品整理角色开始走主流程。
+1. 若项目还没有 OpenSpec：在项目根目录运行 `openspec init --tools dsh,claude,zcode --language Chinese --scope project`（生成 `openspec/` 与 OpenSpec 技能）。
+2. 把本仓库的 `workflow/`、`skills/`、`scripts/`、`AGENT.md`、`rules/` 复制过去；把本仓库 `openspec/config.yaml` 的 context 与 rules 合并进项目的 OpenSpec 配置（已有 `openspec/` 时不要覆盖现有的 specs 与 changes）。
+3. 把本仓库 `.gitignore` 中关于 `.agents/skills/`、`.claude/skills/`、`.zcode/skills/` 的规则合并进项目，避免把同步副本提交入库。
+4. 运行 `pwsh scripts/sync-skills.ps1 -DryRun` 查看计划，确认后运行 `pwsh scripts/sync-skills.ps1`；用户级目录按需用 `-Scope user`。
+5. 从产品整理角色开始走主流程。
 
 ## 当前限制（有意保留）
 
@@ -136,6 +194,7 @@ change：<change-id>
 - 没有状态机、控制器脚本和自动审批；所有门禁由人工执行。`openspec validate` 只检查结构，不检查内容质量。
 - OpenSpec 的 propose 会一并生成 design/tasks；在产品阶段它们只是草案，应由开发/用户确认后再 apply。
 - OpenSpec 的规格与变更历史依赖 Git，建议按阶段提交。
+- 技能同步目前只做复制；没有文件监视或自动同步，修改 `skills/` 后需要重新运行脚本。
 
 ## 其他约定
 

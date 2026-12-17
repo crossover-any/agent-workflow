@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "targets": [
+    {
+      "id": "agents-project",
+      "label": "通用 Agent Skills（DSH / Codex / Cursor / Gemini CLI 等）",
+      "scope": "project",
+      "path": ".agents/skills"
+    },
+    {
+      "id": "claude-project",
+      "label": "Claude Code",
+      "scope": "project",
+      "path": ".claude/skills"
+    },
+    {
+      "id": "zcode-project",
+      "label": "ZCode",
+      "scope": "project",
+      "path": ".zcode/skills"
+    },
+    {
+      "id": "agents-user",
+      "label": "通用 Agent Skills（用户级）",
+      "scope": "user",
+      "path": "~/.agents/skills"
+    },
+    {
+      "id": "claude-user",
+      "label": "Claude Code（用户级）",
+      "scope": "user",
+      "path": "~/.claude/skills"
+    },
+    {
+      "id": "zcode-user",
+      "label": "ZCode（用户级）",
+      "scope": "user",
+      "path": "~/.zcode/skills"
+    }
+  ]
+}

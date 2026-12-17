@@ -5,3 +5,24 @@ Desktop.ini
 .idea/
 .vscode/
 *.log
+
+# In each tool skills folder, only OpenSpec's own openspec-* skills are tracked.
+# Everything else (including copies synced from skills/ and the manifest) is generated.
+.agents/skills/*
+!.agents/skills/openspec/
+!.agents/skills/openspec-*/
+!.agents/skills/openspec/**
+!.agents/skills/openspec-*/**
+!.agents/skills/.openspec-target
+
+.claude/skills/*
+!.claude/skills/openspec/
+!.claude/skills/openspec-*/
+!.claude/skills/openspec/**
+!.claude/skills/openspec-*/**
+
+.zcode/skills/*
+!.zcode/skills/openspec/
+!.zcode/skills/openspec-*/
+!.zcode/skills/openspec/**
+!.zcode/skills/openspec-*/**
