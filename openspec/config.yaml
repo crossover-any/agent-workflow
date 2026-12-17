@@ -1,0 +1,35 @@
+schema: spec-driven
+
+context: |
+  Language: Chinese
+  All artifacts must be written in Chinese.
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  本仓库包含个人 AI 开发工作流套件（workflow/）与 Java 开发规范层（AGENT.md + rules/）；原始专栏资料 docs/ 不在本仓库。
+  需求的唯一事实源是 openspec/changes/<change-id>/ 下的 proposal.md 与 specs/；不要另建 prd.md。
+  角色分工：产品整理 Agent 产出 proposal/specs；测试 Agent 产出 tests.md 与验收测试；开发 Agent 按 AGENT.md 实现。详见 workflow/roles/。
+  规格只写外部可观察行为；不写类名、函数名、框架或实现步骤。
+skillsScope: project
+
+rules:
+  proposal:
+    - 写明非目标（Out of Scope）、关键假设和未决问题；未决问题在进入实现前清零。
+    - 不写实现步骤；实现方案放在 design.md。
+  specs:
+    - 每个 Requirement 至少一个 Scenario；覆盖正常、边界、异常、权限；涉及资金或重复提交时补充幂等/防重场景。
+    - 每个 Scenario 都必须可自动化验证或用明确的验收步骤验证。
+    - 不写实现细节（类名、函数、框架、测试实现）。
+  design:
+    - 先读现有代码与 AGENT.md 相关分册；只记录技术决策与权衡，不重复验收条件。
+    - 与 spec 冲突时不得静默选择；记录冲突并交给人确认。
+  tasks:
+    - 每项任务可验证，注明覆盖的 Requirement/Scenario；需要时注明应加载的 AGENT.md 分册。
+    - 任务不得包含修改已批准的 specs、tests.md 或验收测试（除非变更回到产品阶段重新确认）。
+operations:
+  apply:
+    guidance:
+      - 开始前读取 AGENT.md 与相关分册；完成后运行测试。
+      - 不得修改 openspec/changes/<change-id>/specs/、tests.md 和验收测试；规格或测试有误时停下上报。
+  archive:
+    guidance:
+      - 只有 tests.md 中的用例全部通过、人工确认验收后，才归档。
+      - 归档前运行 openspec validate 与项目测试。
