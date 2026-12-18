@@ -27,11 +27,20 @@
 - 技能已同步：`pwsh scripts/sync-skills.ps1`（需要包含 `agent-workflow` 技能）；
 - Git 工作区干净，并在一个具名分支上；
 - 有可运行的测试命令：在 `workflow/auto.config.json` 设置 `testCommand`，或让项目存在 Maven / Gradle / npm 测试入口；
+- MCP 可选：当前会话里有 MCP 工具时，只使用 `mcp.config.json` 登记的服务；没有 MCP 也能运行；
 - 运行总指挥的会话必须能启动独立子代理（DSH 的顶层会话可以；不能再委派的子代理会话会按失败报告结束）。
 
 自动流程会在独立分支 `auto/<change-id>` 上工作；验收通过后自动 fast-forward 合并回原分支。失败时会保留自动分支供检查并切回原分支；**不会自动 push**。结果报告在 `workflow/runs/<change-id>/report.md`，测试日志在 `workflow/runs/<change-id>/test.log`。
 
 关于手动逐阶段确认、角色提示词和试点的内容，见 [workflow/README.md](workflow/README.md)。
+
+## MCP
+
+项目允许的 MCP 服务登记在 [mcp.config.json](<mcp.config.json>)。总指挥在启动角色子代理前会读取它，把服务、用途、`policy` 和角色许可写进每个角色 prompt；具体工具以当前工具目录中实际出现的 `mcp__<server>__<tool>` 为准。角色只使用清单内、当前实际存在的服务，默认只读。
+
+当前登记：`alipay_cndg`（MySQL，只读策略）。
+
+`mcp.config.json` 只记录服务用途和工作流策略，不包含连接串或凭据；连接与权限仍由 DSH 等客户端的 MCP 配置控制。新增服务、字段说明和写操作限制见 [workflow/README.md](<workflow/README.md>)。
 
 ## 本仓库包含
 
@@ -41,6 +50,7 @@
 | `scripts/` | `sync-skills.ps1`（同步技能）、`skill-targets.json`（目标目录表）、`auto-gate.ps1`（自动门禁） |
 | `workflow/auto/` | 自动模式的四个角色提示词：产品、测试、开发、验收 |
 | `workflow/auto.config.json` | 自动模式的 `testCommand` 与 `maxFixRounds` |
+| `mcp.config.json` | MCP 服务白名单与工作流策略（名称、用途、policy、角色）；不含凭据 |
 | `workflow/runs/` | 每次自动运行的需求、测试日志和报告 |
 | `workflow/` | 流程说明、手动角色提示词、测试与交付模板 |
 | `openspec/` | OpenSpec 配置、规格基线与变更目录 |
@@ -83,5 +93,6 @@
 - 每个角色使用全新子代理/会话；需求的唯一事实源是 `openspec/changes/<change-id>/` 的 proposal 与 specs。
 - 测试只依据 specs；开发不修改 specs、`tests.md` 或验收测试。
 - 技能的唯一源是 `skills/`；工具目录里的副本由同步脚本生成，不要手动修改。
+- MCP 白名单见 `mcp.config.json`；清单外服务不要调用，不要猜不存在的 `mcp__` 工具；不要提交凭据或敏感查询结果。
 - 小改动仍可走单 Agent 快速通道。
 - 第三方组件与许可证见 [workflow/THIRD_PARTY_NOTICES.md](workflow/THIRD_PARTY_NOTICES.md)。

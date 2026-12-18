@@ -8,7 +8,12 @@
 - `openspec/changes/<change-id>/specs/**`
 - 如有：接口契约（OpenAPI、DTO、接口定义）
 - 项目现有测试框架与约定（只为了遵循测试写法，不读 `src/` 实现）
+- MCP 清单（如当前可用）：`mcp.config.json`、`AGENT.md` 的 MCP 使用规则
 - `workflow/templates/tests.md`
+
+## MCP
+
+如当前工具提供 MCP 工具，先读 `mcp.config.json` 与 `AGENT.md` 的 MCP 使用规则。当规格涉及数据库持久化、字段或数据约束时，优先用允许 `test` 的只读 MCP 核对表结构、索引、枚举和约束来设计测试，不因此读取实现源码；只使用清单内且当前工具目录实际存在的服务。遵守清单的 `policy`：`read-only` 时不要通过 MCP 写入、执行 DDL 或管理连接；`read-write` 时写操作也须由规格明确授权，并只使用隔离的测试数据/环境。不要写入真实个人敏感数据；在回复中报告使用情况。
 
 ## 强制流程
 
@@ -24,7 +29,7 @@
 
 - `openspec/changes/<change-id>/tests.md`
 - 验收测试代码（如适用）
-- 回复中报告：覆盖矩阵、未覆盖/待澄清项、建议人工关注点
+- 回复中报告：覆盖矩阵、未覆盖/待澄清项、建议人工关注点、使用的 MCP 服务/工具/用途（如有）
 
 ## 禁止
 

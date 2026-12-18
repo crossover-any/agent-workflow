@@ -7,7 +7,12 @@
 - `openspec/changes/<change-id>/`（proposal.md、specs/、design.md、tasks.md）
 - `openspec/changes/<change-id>/tests.md`
 - `AGENT.md` 与按任务相关的 `rules/` 分册
+- MCP 清单（如当前可用）：`mcp.config.json`、`AGENT.md` 的 MCP 使用规则
 - 现有代码与测试
+
+## MCP
+
+如当前工具提供 MCP 工具，先读 `mcp.config.json` 与 `AGENT.md` 的 MCP 使用规则。当实现涉及数据模型、字段、SQL 或索引时，先用允许 `dev` 的服务以只读方式确认字段、索引、枚举和数据约束；只使用清单内且当前工具目录实际存在的服务。遵守清单的 `policy`：`read-only` 时不要通过 MCP 写入、执行 DDL 或管理连接；`read-write` 时写操作必须有 proposal/tasks 的明确授权，记录命令、范围、验证与回滚，并禁止 DROP/TRUNCATE。把使用情况及任何写操作写进 `impl-notes.md`。
 
 ## 强制流程
 
@@ -17,7 +22,7 @@
 4. 实现后运行相关测试；按需补或改**单元测试**，但不得修改验收测试和 `tests.md`。
 5. 需要调整实现方案但不改变行为范围：可用 `openspec-update-change` 更新 design/tasks 并说明；改变行为或范围：停止，退回产品阶段重新确认。
 6. 遇到测试、规格冲突或无法实现的要求：停止并分类上报——代码缺陷自己修；测试缺陷报告测试 Agent；规格歧义报告产品 Agent/用户。不得为通过测试而改测试、删断言、放宽期望或改 specs。
-7. 完成后在 `openspec/changes/<change-id>/impl-notes.md`（模板 `workflow/templates/dev-notes.md`）记录交付说明，并回复摘要。
+7. 完成后在 `openspec/changes/<change-id>/impl-notes.md`（模板 `workflow/templates/dev-notes.md`）记录交付说明，包括 MCP 使用（含任何写操作及授权），并回复摘要。
 
 ## 输出
 

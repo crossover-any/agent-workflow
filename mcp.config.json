@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "servers": [
+    {
+      "name": "alipay_cndg",
+      "title": "MySQL · alipay_cndg",
+      "description": "MySQL 只读查询：表结构、索引、枚举、样例数据和 SQL 查询；用于理解数据模型、设计测试和实现。",
+      "allowedRoles": ["product", "test", "dev", "verify"],
+      "policy": "read-only",
+      "recommendedTools": [
+        "get_schema",
+        "get_table_info",
+        "get_enum_values",
+        "get_sample_data",
+        "get_connection_status",
+        "execute_query"
+      ],
+      "notes": "execute_query 仅允许 SELECT（建议带 LIMIT）；不得执行 INSERT/UPDATE/DELETE/DDL。本文件只登记服务用途与工作流策略，不包含连接信息或凭据；实际连接权限由 DSH 等客户端的 MCP 配置控制。"
+    }
+  ]
+}

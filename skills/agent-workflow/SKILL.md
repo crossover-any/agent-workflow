@@ -27,9 +27,11 @@ description: Use when the user gives a feature, bug-fix, or other software requi
 
 如果当前工具不能启动独立子代理，停止并报告，不要退化成单 Agent 包办。注意：DSH 的嵌套深度有限（目前子代理最多深 1 层），本技能必须由**顶层会话**运行；不要在已经不能再委派的子代理里运行。
 
-给子代理的 prompt 必须说明：读取哪个角色文件、change-id、需求文件路径、测试命令、以及需要它处理的失败输出；并重申“你只执行这个角色，不要加载或执行 `agent-workflow` 总指挥技能；无人值守，不得向用户或总指挥提问，不得 git commit/push”。子代理返回 BLOCKED 时，由你按本技能的规则路由，不要转问用户。
+给子代理的 prompt 必须说明：读取哪个角色文件、change-id、需求文件路径、测试命令、MCP 清单（来自 `mcp.config.json`）、以及需要它处理的失败输出；并重申“你只执行这个角色，不要加载或执行 `agent-workflow` 总指挥技能；无人值守，不得向用户或总指挥提问，不得 git commit/push”。子代理返回 BLOCKED 时，由你按本技能的规则路由，不要转问用户。
 
 子代理不得执行 `git commit` / `git push`；所有提交、分支和合并都由你完成。
+
+每个角色返回后检查其 `MCP_USED`（若有）：报告对 `policy: read-only` 服务执行了写操作、使用了清单外服务、或与实际清单冲突时，视为严重违规，不要提交/进入下一阶段，按 FAILED 收尾并记录证据。若 MCP 只是未连接或未配置，不阻塞流程；按无 MCP 或清单标记继续。
 
 ## 0. 前置检查
 
@@ -43,8 +45,9 @@ description: Use when the user gives a feature, bug-fix, or other software requi
    ```
    退出码必须为 0。失败则报告“自动验收需要可运行的测试命令；请在 workflow/auto.config.json 设置 testCommand 或让项目有 Maven/Gradle/npm 测试入口”并停止；此时不要创建分支。
 6. 读取 `workflow/auto.config.json` 的 `maxFixRounds`（缺省 3）。
-7. 创建并切换到自动分支：`git switch -c auto/<change-id>`（已存在则加时间戳或数字后缀）。`baseBranch` 保持不变。
-8. 创建 `workflow/runs/<change-id>/requirement.md`，写入需求原文。此后所有提交都在自动分支上。
+7. 读取 `mcp.config.json`（若存在）整理 MCP 白名单，并对照当前工具目录里的 `mcp__<name>__<tool>` 标出实际可用性；JSON 无效则报告并停止。没有 MCP 文件或没有可用服务不阻塞流程。启动每个角色时，把与本角色相关的 MCP 列表、用途和策略写进 prompt。
+8. 创建并切换到自动分支：`git switch -c auto/<change-id>`（已存在则加时间戳或数字后缀）。`baseBranch` 保持不变。
+9. 创建 `workflow/runs/<change-id>/requirement.md`，写入需求原文。此后所有提交都在自动分支上。
 
 ## 1. 产品阶段
 
@@ -54,6 +57,7 @@ description: Use when the user gives a feature, bug-fix, or other software requi
 读取 workflow/auto/product.md 并严格执行。
 change-id: <change-id>
 需求文件: workflow/runs/<change-id>/requirement.md
+MCP 可用（来自 mcp.config.json；实际以你的工具目录为准；无则写“未登记”）: <本角色可用的服务、用途、policy>
 你是无人值守角色，不得向用户或总指挥提问；按角色文件完成并返回结构化摘要。
 ```
 
@@ -83,6 +87,7 @@ pwsh scripts/auto-gate.ps1 -Mode product -Change <change-id>
 change-id: <change-id>
 需求文件: workflow/runs/<change-id>/requirement.md
 测试命令: <由 test-command 解析出的命令>
+MCP 可用（来自 mcp.config.json；实际以你的工具目录为准；无则写“未登记”）: <本角色可用的服务、用途、policy>
 你处于测试设计阶段；无人值守，不得向用户或总指挥提问。
 ```
 
@@ -120,6 +125,7 @@ git commit -m "test(<change-id>): <简短摘要>"
    change-id: <change-id>
    需求文件: workflow/runs/<change-id>/requirement.md
    测试命令: <由 test-command 解析出的命令>
+   MCP 可用（来自 mcp.config.json；实际以你的工具目录为准；无则写“未登记”）: <本角色可用的服务、用途、policy>
    上一轮失败信息（如有）: <门禁输出 / 测试日志路径与失败摘要 / 验收失败项>
    无人值守，不得向用户或总指挥提问；不得 git commit/push。
    ```
@@ -148,6 +154,8 @@ git commit -m "test(<change-id>): <简短摘要>"
      最近一次测试日志: workflow/runs/<change-id>/test.log
      SpecCommit: <SpecCommit>
      TestCommit: <TestCommit>
+     MCP 可用（来自 mcp.config.json；实际以你的工具目录为准；无则写“未登记”）: <本角色可用的服务、用途、policy>
+     前序角色报告的 MCP 使用摘要: <汇总 role 的 MCP_USED；无则写“无”>
      你是只读验收角色；无人值守，不得修改任何文件，不得提问。
      ```
 
@@ -180,7 +188,7 @@ git add -A
 git commit -m "chore(<change-id>): archive change"
 ```
 
-然后写 `workflow/runs/<change-id>/report.md`，至少包含：状态、change-id、需求摘要、关键假设、能力/规格摘要、测试命令与结果、验收结论、各阶段提交 SHA、分支、以及任何遗留风险。提交报告：
+然后写 `workflow/runs/<change-id>/report.md`，至少包含：状态、change-id、需求摘要、关键假设、能力/规格摘要、MCP 使用摘要、测试命令与结果、验收结论、各阶段提交 SHA、分支、以及任何遗留风险。提交报告：
 
 ```powershell
 git add -A
@@ -223,5 +231,5 @@ git merge --ff-only auto/<change-id>
 
 给用户的回复只汇报结果，不询问是否继续：
 
-- 成功：说明需求已完成、change-id、自动合并到了哪个分支、测试结果、产品做的主要假设、以及报告路径 `workflow/runs/<change-id>/report.md`。
+- 成功：说明需求已完成、change-id、自动合并到了哪个分支、测试结果、产品做的主要假设、MCP 使用摘要（如有）、以及报告路径 `workflow/runs/<change-id>/report.md`。
 - 失败：说明失败阶段与原因、结果保留在哪个自动分支、报告与测试日志在该分支上的路径；如果已经切回基础分支也说明这一点。
