@@ -6,6 +6,16 @@ Desktop.ini
 .vscode/
 *.log
 
+# Agent Orcha runtime and local configuration
+.orcha/
+.orcha-data/
+.generated/
+.models/
+.env
+.env.*
+!.env.example
+node_modules/
+
 # In each tool skills folder, only OpenSpec's own openspec-* skills are tracked.
 # Everything else (including copies synced from skills/ and the manifest) is generated.
 .agents/skills/*

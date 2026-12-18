@@ -15,7 +15,7 @@
         "get_connection_status",
         "execute_query"
       ],
-      "notes": "execute_query 仅允许 SELECT（建议带 LIMIT）；不得执行 INSERT/UPDATE/DELETE/DDL。本文件只登记服务用途与工作流策略，不包含连接信息或凭据；实际连接权限由 DSH 等客户端的 MCP 配置控制。"
+      "notes": "execute_query 仅允许 SELECT（建议带 LIMIT）；不得执行 INSERT/UPDATE/DELETE/DDL。本文件只登记服务用途与工作流策略，不包含连接信息或凭据。Orcha 的实际连接由根目录 mcp.json 控制（读取 .env，alipay_cndg 默认 --permission-mode safe 只读），DSH 的连接由 DSH profile 控制；Orcha 工具形如 alipay_cndg_get_schema，DSH 工具形如 mcp__alipay_cndg__get_schema。"
     }
   ]
 }

@@ -14,17 +14,17 @@
 >
 > **本仓库说明**：本仓库包含 `AGENT.md` 与 `rules/`；原始专栏资料 `docs/` 未随本仓库分发，文中指向 `docs/` 的链接请到“Java开发规范”仓库查看。
 >
-> **多 Agent 工作流**：产品整理 → 测试设计 → 开发的角色分工见 [`workflow/README.md`](workflow/README.md)，角色提示词在 [`workflow/roles/`](workflow/roles/)，需求与规格的事实源在 [`openspec/`](openspec/)。
+> **多 Agent 工作流**：默认自动流程的控制、门禁和四个角色 Agent 都由 Agent Orcha 工作流负责（`agents/`、`workflows/`、`functions/`、`workflow/orcha/`）；DSH 只通过 [`agent-workflow` 技能](skills/agent-workflow/SKILL.md)把需求转发给 Orcha。手动模式的角色提示词在 [`workflow/roles/`](workflow/roles/)；需求的唯一事实源仍在 [`openspec/`](openspec/)。详见 [`workflow/README.md`](workflow/README.md)。
 >
-> **默认自动模式**：顶层会话收到新的功能/缺陷需求后，加载并执行 [`agent-workflow` 技能](skills/agent-workflow/SKILL.md)；它自动完成产品 → 测试 → 开发 → 验收 → 归档，不请求中间确认。前置：工作区干净、存在可解析的测试命令。如果你是被指派的产品/测试/开发/验收子角色，不要运行总指挥技能，只执行角色任务。
+> **默认自动模式**：顶层会话收到新的功能/缺陷需求后，加载 [`agent-workflow` 技能](skills/agent-workflow/SKILL.md)。该技能只是 DSH 薄桥接：把需求原文交给 Agent Orcha 控制 Agent，由 Orcha 自动完成产品 → 测试 → 开发 → 验收 → 归档并返回结果，不请求中间确认；**DSH 不控制流程、不做门禁判定**。前置：工作区干净、Node >= 24、Orcha 已安装、`.env` 已配置模型、存在可解析的测试命令。如果桥接报告环境/模型未配置，按提示配置，不要退回本地总指挥。如果你是被指派的产品/测试/开发/验收角色 Agent（Orcha 角色），只执行角色任务，不要运行桥接/总指挥技能，也不要自己提交或跑门禁。
 >
-> **MCP 工具**：可用服务白名单与工作流策略见 [`mcp.config.json`](mcp.config.json)；当前登记 `alipay_cndg`（MySQL，只读策略）。规则见下方 [MCP 使用规则](#mcp-使用规则)。
+> **MCP 工具**：可用服务白名单与工作流策略见 [`mcp.config.json`](mcp.config.json)；Orcha 的连接模板见 [`mcp.json`](mcp.json)（变量在本地 `.env`，默认只读 `safe`）。当前登记 `alipay_cndg`（MySQL，只读策略）。规则见下方 [MCP 使用规则](#mcp-使用规则)。
 
 ---
 
 ## MCP 使用规则
 
-- 项目登记的 MCP 服务与策略在 [`mcp.config.json`](mcp.config.json)；工具名形如 `mcp__<server>__<tool>`。只有清单中存在、且当前工具目录实际出现的服务才可以使用；清单未登记的服务不要自行调用。`mcp.config.json` 是工作流白名单，不包含连接信息；实际连接权限由 DSH 等客户端的 MCP 配置控制。
+- 项目登记的 MCP 服务与策略在 [`mcp.config.json`](mcp.config.json)；工具名以当前运行时为准：Orcha 下通常为 `<server>_<tool>`（例如 `alipay_cndg_get_schema`），DSH 下通常为 `mcp__<server>__<tool>`。只有清单中存在、且当前工具目录实际出现的服务才可以使用；清单未登记的服务不要自行调用。`mcp.config.json` 是工作流白名单，不包含连接信息；Orcha 的实际连接由 [`mcp.json`](mcp.json)（读取 `.env`）控制，DSH 的连接由 DSH profile 控制。本仓库的 Orcha `mcp.json` 默认把 `alipay_cndg` 以 `--permission-mode safe` 启动。
 - 遵守服务条目的 `allowedRoles` 和 `policy`。本角色不在 `allowedRoles` 中、或 `policy` 为 `read-only` 时，只能使用只读工具/查询；任何 INSERT、UPDATE、DELETE、DDL 都必须同时获得需求、proposal 或 tasks 的明确授权、把结果纳入测试验证并记录授权来源与影响范围。任何情况下都不得 DROP/TRUNCATE。
 - 先读 schema，再查枚举/样例/数据；`execute_query` 优先只查所需列并带 `LIMIT`，不要全表扫描、批量导出。优先使用清单的 `recommendedTools`；不要调用管理连接或清理状态的服务工具（如 `connect_database`、`disconnect_database`、`clear_cache`），除非清单和任务明确允许。
 - 涉及数据库表、字段、索引、枚举或数据约束时，优先用只读 MCP（如 `get_schema`、`get_table_info`）核对现状，再写规格、测试或 SQL；不要凭猜测写字段或索引。

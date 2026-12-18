@@ -1,0 +1,34 @@
+{
+  "version": "1.0.0",
+  "servers": {
+    "alipay_cndg": {
+      "transport": "stdio",
+      "command": "npx.cmd",
+      "args": [
+        "-y",
+        "universal-db-mcp@2.14.0",
+        "--type",
+        "mysql",
+        "--host",
+        "${ORCHA_MYSQL_HOST}",
+        "--port",
+        "${ORCHA_MYSQL_PORT}",
+        "--user",
+        "${ORCHA_MYSQL_USER}",
+        "--password",
+        "${ORCHA_MYSQL_PASSWORD}",
+        "--database",
+        "${ORCHA_MYSQL_DATABASE}",
+        "--permission-mode",
+        "safe"
+      ],
+      "description": "MySQL read-only database (workflow policy: read-only)",
+      "timeout": 15000,
+      "enabled": true
+    }
+  },
+  "globalOptions": {
+    "prefixToolNameWithServerName": true,
+    "defaultToolTimeout": 60000
+  }
+}

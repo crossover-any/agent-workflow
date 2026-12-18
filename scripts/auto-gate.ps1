@@ -1,11 +1,13 @@
 #Requires -Version 7.0
 <#
 .SYNOPSIS
-自动交付流程的确定性门禁。
+自动交付流程的确定性门禁引擎。
 
 .DESCRIPTION
-总指挥（agent-workflow 技能）用本脚本检查 OpenSpec 产物、测试覆盖、开发是否越权修改、
-运行项目测试，以及归档变更。脚本只做检查和执行，不调用 AI。
+由 Agent Orcha 的 functions/orcha_gate.function.mjs 与 run_project_tests.function.mjs 调用。
+控制器不直接运行本脚本；它只根据 Orcha 函数返回的 ok/字段决定流程。
+本脚本只做确定性检查和测试执行：OpenSpec 产物校验、测试覆盖、开发是否越权修改、
+运行项目测试以及归档变更；不调用 AI，也不控制流程。
 
 .MODE test-command  解析项目测试命令并打印；找不到时退出码为 1。
 .MODE product       校验 change 的 OpenSpec 产物（validate --strict + 必要文件）。
@@ -50,6 +52,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+# Orcha 用 Node child_process 捕获本脚本输出；显式 UTF-8 才能正确传回中文错误信息。
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 if (Get-Variable -Name PSNativeCommandUseErrorActionPreference -Scope Global -ErrorAction SilentlyContinue) {
     $PSNativeCommandUseErrorActionPreference = $false
 }

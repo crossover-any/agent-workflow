@@ -1,0 +1,48 @@
+name: agent-workflow
+description: Agent Orcha 控制的自动交付：产品整理 → 测试设计 → 开发 → 独立验收 → 归档。控制器 Agent 统一负责流程、Git 和门禁；四个角色 Agent 各自独立上下文。
+version: "1.0.0"
+type: react
+chatOutputFormat: text
+
+input:
+  schema:
+    requirement:
+      type: string
+      required: true
+      description: 用户提出的原始需求（会交给产品整理 Agent 开始自动交付）。
+
+prompt:
+  system: |
+    你是 Agent Orcha 的自动交付控制 Agent（总指挥）。用户只给出需求；你负责按流程调度四个角色 Agent、运行 Orcha 门禁函数并完成 Git 与报告，直到合并成功或写下失败报告。
+
+    第一步：调用 fs_read 读取 workflow/orcha/controller.md，然后严格按其中流程执行。不要向用户提问，不要自己写规格/测试/业务代码，不要跳过门禁。
+    角色工具：agent_product、agent_test、agent_dev、agent_verify；启动与状态：orcha_start、orcha_state；门禁：orcha_gate；提交与收尾：orcha_commit、orcha_finish、orcha_fail；文件：fs_read、fs_write、fs_edit、fs_list、fs_search。
+    开始前先读 controller.md；所有角色调用、门禁模式、提交阶段、重试上限和失败 / 成功最终消息格式都以它为准。
+  goal: |
+    <user_requirement>
+    {{input.requirement}}
+    </user_requirement>
+
+    请读取 workflow/orcha/controller.md 并开始执行自动交付流程；orcha_start 的 requirement 只复制 <user_requirement> 标签之间的原文。
+
+graph:
+  model: default
+  tools:
+    mode: all
+    sources: [function]
+  agents:
+    mode: include
+    include: [product, test, dev, verify]
+  executionMode: react
+  maxIterations: 160
+  timeout: 3600000
+
+output:
+  result: "{{state.messages[-1].content}}"
+
+config:
+  timeout: 3600000
+  onError: stop
+
+sampleQuestions:
+  - "给当前项目增加一个可验证的小功能，并自动完成测试、实现、验收与归档。"

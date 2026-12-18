@@ -1,0 +1,48 @@
+version: "1.0"
+
+# Orcha 的模型配置。
+# - provider 必须是字面量（Orcha 会先对原始文件做 schema 校验，不能写成环境变量占位符）。
+# - 用 ORCHA_LLM_PROFILE 选择预置 profile；凭据/地址/模型名通过环境变量注入，
+#   不要把真实 API key 写进本文件。
+# - 支持的内置 profile：workflow（OpenAI 兼容）、workflow-anthropic、workflow-openrouter、workflow-gemini。
+#   其他 provider 可直接改对应 profile 的 provider 字段，或新增 profile。
+llm:
+  default: ${ORCHA_LLM_PROFILE:-workflow}
+
+  workflow:
+    provider: openai
+    baseUrl: ${ORCHA_LLM_BASE_URL}
+    apiKey: ${ORCHA_LLM_API_KEY}
+    model: ${ORCHA_LLM_MODEL}
+    temperature: 0.2
+
+  workflow-anthropic:
+    provider: anthropic
+    baseUrl: ${ORCHA_LLM_BASE_URL}
+    apiKey: ${ORCHA_LLM_API_KEY}
+    model: ${ORCHA_LLM_MODEL}
+    temperature: 0.2
+
+  workflow-openrouter:
+    provider: openrouter
+    baseUrl: ${ORCHA_LLM_BASE_URL}
+    apiKey: ${ORCHA_LLM_API_KEY}
+    model: ${ORCHA_LLM_MODEL}
+    temperature: 0.2
+
+  workflow-gemini:
+    provider: gemini
+    baseUrl: ${ORCHA_LLM_BASE_URL}
+    apiKey: ${ORCHA_LLM_API_KEY}
+    model: ${ORCHA_LLM_MODEL}
+    temperature: 0.2
+
+# Orcha 启动时会校验 embeddings 配置；当前工作流不使用知识库/RAG。
+# 这里复用对话模型的地址与 key，仅用于通过启动校验；不要依赖它做 RAG。
+embeddings:
+  default: workflow-embedding
+  workflow-embedding:
+    provider: openai
+    baseUrl: ${ORCHA_LLM_BASE_URL}
+    apiKey: ${ORCHA_LLM_API_KEY}
+    model: text-embedding-3-small
